@@ -1,0 +1,21 @@
+# Build and release output
+/agyuse
+/agyuse.exe
+/dist/
+
+# Go test binaries, coverage profiles and local workspaces
+*.test
+*.out
+go.work
+go.work.sum
+
+# npm pack output and local installs
+*.tgz
+node_modules/
+
+# OS, editor and agent local files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/settings.local.json
