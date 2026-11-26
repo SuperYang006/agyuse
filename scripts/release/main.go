@@ -40,7 +40,10 @@ var targets = []target{
 	{"windows", "arm64", "win32", "arm64", false},
 }
 
-const description = "Switch Antigravity (agy CLI and desktop app) accounts and see their quota"
+const (
+	description = "Switch Antigravity (agy CLI and desktop app) accounts and see their quota"
+	homepage    = "https://superyang006.github.io/agyuse/"
+)
 
 var repository = repo{Type: "git", URL: "git+https://github.com/SuperYang006/agyuse.git"}
 
@@ -65,6 +68,7 @@ type mainPackage struct {
 	Name                 string            `json:"name"`
 	Version              string            `json:"version"`
 	Description          string            `json:"description"`
+	Homepage             string            `json:"homepage"`
 	License              string            `json:"license"`
 	Repository           repo              `json:"repository"`
 	Keywords             []string          `json:"keywords"`
@@ -141,6 +145,7 @@ func main() {
 		Name:                 "agyuse",
 		Version:              *version,
 		Description:          description,
+		Homepage:             homepage,
 		License:              "MIT",
 		Repository:           repository,
 		Keywords:             []string{"antigravity", "agy", "account", "switch", "quota", "cli"},
