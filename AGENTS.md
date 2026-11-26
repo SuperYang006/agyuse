@@ -27,6 +27,7 @@ internal/store          files in ~/.agyuse (accounts, quota cache, config) and t
 internal/i18n           English/Chinese text selection and system language detection
 npm/agyuse.js           launcher of the npm main package; runs the binary from the platform package
 scripts/release         builds release archives and npm packages into dist/
+docs/index.html         the project website, served by GitHub Pages from /docs on main
 .github/workflows/ci.yml  vet, test and build on Linux, macOS and Windows
 ```
 
@@ -73,8 +74,9 @@ instead of adding generic helper packages.
   hint.
 - `README.md` (Chinese, primary) and `README.en.md`, and `CONTRIBUTING.md` and
   `CONTRIBUTING.en.md`, describe the same things. When a command or behavior changes,
-  update the documents in both languages and both usage texts in
-  `internal/cli/app.go` together.
+  update the documents in both languages, both usage texts in `internal/cli/app.go`,
+  and both languages of `docs/index.html` together. The website is one
+  self-contained file; do not add external fonts, scripts or build steps.
 
 ## Code style
 

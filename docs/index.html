@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agyuse — 一条命令切换 Antigravity 账号</title>
+<meta name="description" content="在多个 Google 账号之间切换 Antigravity CLI（agy）和桌面端的登录，并查看每个账号的剩余额度。Switch Antigravity accounts with one command and see each account's quota.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1020'/%3E%3Ctext x='10' y='42' font-family='Menlo,monospace' font-size='28' fill='%238ab4f8'%3E%3E_%3C/text%3E%3C/svg%3E">
+<script>
+  // Show English unless the visitor chose a language or the browser prefers Chinese.
+  (function () {
+    var saved = localStorage.getItem("agyuse-lang");
+    var en = saved ? saved === "en" : !/^zh/i.test(navigator.language || "");
+    if (en) { document.documentElement.classList.add("en"); document.documentElement.lang = "en"; }
+  })();
+</script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html:not(.en) .en, html.en .zh { display: none !important; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Segoe UI", "Noto Sans SC", sans-serif;
+    color: #e6edf3; background: #0b1020; line-height: 1.6;
+    background-image:
+      radial-gradient(1000px 700px at 90% -10%, rgba(66,133,244,.30), transparent 60%),
+      radial-gradient(900px 700px at -10% 40%, rgba(168,85,247,.18), transparent 60%);
+    background-repeat: no-repeat;
+  }
+  a { color: #8ab4f8; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, .mono { font-family: ui-monospace, Menlo, Consolas, "PingFang SC", "Microsoft YaHei", monospace; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .logo { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 20px; color: #8ab4f8; }
+  .links { display: flex; gap: 22px; align-items: center; font-size: 15px; }
+  .links button { background: none; border: 1px solid #2a3244; color: #e6edf3; border-radius: 8px; padding: 4px 12px; cursor: pointer; font: inherit; }
+  .links button:hover { border-color: #8ab4f8; }
+
+  header { padding: 64px 0 40px; }
+  h1 { font-size: clamp(30px, 7vw, 68px); line-height: 1.18; font-weight: 700; letter-spacing: .5px; word-break: keep-all; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, #8ab4f8, #c084fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: clamp(17px, 2.2vw, 20px); color: #a8b3c7; margin-top: 20px; max-width: 720px; }
+
+  .install { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .cmd { display: flex; align-items: center; gap: 14px; white-space: nowrap; background: #e6edf3; color: #0b1020; border-radius: 12px; padding: 12px 12px 12px 20px; font-size: 18px; font-weight: 700; }
+  .cmd .p { color: #6b7280; font-weight: 400; }
+  .cmd button { border: 0; background: #0b1020; color: #e6edf3; border-radius: 8px; padding: 6px 12px; font: 600 14px -apple-system, "PingFang SC", sans-serif; cursor: pointer; }
+  .btn { border: 1px solid #2a3244; border-radius: 12px; padding: 13px 20px; color: #e6edf3; font-size: 16px; }
+  .btn:hover { border-color: #8ab4f8; text-decoration: none; }
+  .note { margin-top: 14px; font-size: 14px; color: #8b949e; }
+
+  .term { margin: 30px 0 0; background: #0d1117; border: 1px solid #2a3244; border-radius: 16px; box-shadow: 0 30px 80px rgba(0,0,0,.5); overflow: hidden; }
+  .bar { height: 38px; background: #161b26; display: flex; align-items: center; gap: 8px; padding-left: 16px; }
+  .bar i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .screen { padding: 22px 24px 26px; font-size: 15px; line-height: 1.75; overflow-x: auto; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: 12px 14px repeat(6, max-content); column-gap: 18px; margin: 4px 0; }
+  .ok { color: #7ee787; } .h { color: #8b949e; } .y { color: #e3b341; } .r { color: #ff6b6b; } .dim { color: #6e7681; }
+  .gap { height: 14px; }
+
+  section { padding: 56px 0 8px; }
+  h2 { font-size: clamp(26px, 4vw, 34px); margin-bottom: 26px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .card { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 24px; }
+  .card b { display: block; font-size: 19px; margin-bottom: 8px; }
+  .card p { color: #a8b3c7; font-size: 15.5px; }
+
+  ol.steps { list-style: none; counter-reset: s; display: grid; gap: 16px; }
+  ol.steps li { counter-increment: s; display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
+  ol.steps li::before { content: counter(s); width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #4f7df0, #a855f7); display: grid; place-items: center; font-weight: 700; }
+  ol.steps b { font-size: 18px; }
+  ol.steps p { color: #a8b3c7; font-size: 15.5px; margin-top: 4px; }
+  p code, li code, td code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 5px; font-size: .92em; color: #e6edf3; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
+  td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,.08); vertical-align: top; }
+  td:first-child { white-space: nowrap; width: 1%; }
+  td:first-child code { background: none; padding: 0; color: #8ab4f8; }
+  td:last-child { color: #a8b3c7; }
+  .table-wrap { overflow-x: auto; }
+
+  @media (max-width: 640px) {
+    header { padding-top: 40px; }
+    .cmd { font-size: 16px; }
+    td { display: block; }
+    td:first-child { width: auto; border-bottom: 0; padding-bottom: 0; }
+  }
+
+  footer { margin-top: 64px; padding: 28px 0 40px; border-top: 1px solid rgba(255,255,255,.08); color: #8b949e; font-size: 14px; }
+  footer p + p { margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <div class="logo">&gt;_ agyuse</div>
+    <div class="links">
+      <a href="https://github.com/SuperYang006/agyuse">GitHub</a>
+      <a href="https://github.com/SuperYang006/agyuse/releases"><span class="zh">下载</span><span class="en">Download</span></a>
+      <button id="lang" type="button"><span class="zh">English</span><span class="en">中文</span></button>
+    </div>
+  </nav>
+
+  <header>
+    <h1 class="zh">一条命令<br>切换 <em>Antigravity</em> 账号</h1>
+    <h1 class="en">Switch <em>Antigravity</em><br>accounts with one command</h1>
+    <p class="lead zh">在你自己的多个 Google 账号之间切换 Antigravity 命令行（agy）和桌面端的登录。每个账号还剩多少额度、多久恢复，一眼看清。</p>
+    <p class="lead en">Switch the Antigravity CLI (agy) and desktop app between your own Google accounts, and see how much quota each one has left and when it resets.</p>
+
+    <div class="install">
+      <div class="cmd mono"><span><span class="p">$ </span>npm install -g agyuse</span><button id="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button></div>
+      <a class="btn" href="https://github.com/SuperYang006/agyuse"><span class="zh">在 GitHub 上查看</span><span class="en">View on GitHub</span></a>
+    </div>
+    <p class="note zh">需要 Node.js 16 或更高版本。也可以从 <a href="https://github.com/SuperYang006/agyuse/releases">GitHub Releases</a> 直接下载可执行文件；Windows arm64 暂时只能这样安装。</p>
+    <p class="note en">Requires Node.js 16 or later. You can also download the binary from <a href="https://github.com/SuperYang006/agyuse/releases">GitHub Releases</a>, which is currently the only way to install on Windows arm64.</p>
+
+    <div class="term">
+      <div class="bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+      <div class="screen mono zh">
+        <div><span class="ok">$</span> agyuse</div>
+        <div class="grid">
+          <span></span><span class="h">#</span><span class="h">账号</span><span class="h">Gemini 5h</span><span class="h">Gemini 周</span><span class="h">Claude/GPT 5h</span><span class="h">Claude/GPT 周</span><span class="h">更新</span>
+          <span></span><span>1</span><span>per***@gmail.com</span><span>100%</span><span>100%</span><span>100%</span><span>100%</span><span class="dim">2 小时前</span>
+          <span>*</span><span>2</span><span>wor***@gmail.com</span><span class="y">47% 3h47m</span><span>65% 6d13h</span><span>100%</span><span>100%</span><span class="dim">刚刚</span>
+          <span></span><span>3</span><span>stu***@gmail.com</span><span class="r">12% 1h05m</span><span class="y">38% 2d4h</span><span>100%</span><span>90% 4d2h</span><span class="dim">1 天前</span>
+        </div>
+        <div class="dim">百分比为剩余额度，后面是距离完全恢复的时间</div>
+        <div class="gap"></div>
+        <div><span class="ok">$</span> agyuse 1</div>
+        <div>agy 已切换到 per***@gmail.com<span class="dim">（正在运行的 agy 会话和 Antigravity 桌面端需要重启）</span></div>
+      </div>
+      <div class="screen mono en">
+        <div><span class="ok">$</span> agyuse</div>
+        <div class="grid">
+          <span></span><span class="h">#</span><span class="h">ACCOUNT</span><span class="h">GEMINI 5H</span><span class="h">GEMINI WEEK</span><span class="h">CLAUDE/GPT 5H</span><span class="h">CLAUDE/GPT WEEK</span><span class="h">UPDATED</span>
+          <span></span><span>1</span><span>per***@gmail.com</span><span>100%</span><span>100%</span><span>100%</span><span>100%</span><span class="dim">2h ago</span>
+          <span>*</span><span>2</span><span>wor***@gmail.com</span><span class="y">47% 3h47m</span><span>65% 6d13h</span><span>100%</span><span>100%</span><span class="dim">just now</span>
+          <span></span><span>3</span><span>stu***@gmail.com</span><span class="r">12% 1h05m</span><span class="y">38% 2d4h</span><span>100%</span><span>90% 4d2h</span><span class="dim">1d ago</span>
+        </div>
+        <div class="dim">Remaining quota, then the time until it fully resets.</div>
+        <div class="gap"></div>
+        <div><span class="ok">$</span> agyuse 1</div>
+        <div>agy now uses per***@gmail.com<span class="dim"> (restart running agy sessions and the Antigravity app)</span></div>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <h2><span class="zh">功能</span><span class="en">Features</span></h2>
+    <div class="cards">
+      <div class="card">
+        <b class="zh">秒切账号</b><b class="en">Switch in a second</b>
+        <p class="zh">用序号、邮箱片段或 <code>next</code> 切换，命令行和桌面端共用同一个登录，一起切过去，不用重新授权。</p>
+        <p class="en">Switch by number, part of the email or <code>next</code>. The CLI and the desktop app share one login, so both switch, with no new sign-in.</p>
+      </div>
+      <div class="card">
+        <b class="zh">额度一目了然</b><b class="en">Quota at a glance</b>
+        <p class="zh">Gemini 与 Claude/GPT 的 5 小时和每周剩余额度，以及距离完全恢复的时间，所有账号列在一张表里。</p>
+        <p class="en">Remaining Gemini and Claude/GPT quota, 5-hour and weekly, with the time until each fully resets, for every account in one table.</p>
+      </div>
+      <div class="card">
+        <b class="zh">只在本机运行</b><b class="en">Stays on your machine</b>
+        <p class="zh">agyuse 自身不发起任何网络请求，额度由本机的 <code>agy</code> 查询，查询不消耗额度。邮箱打码显示，从不显示 token。</p>
+        <p class="en">agyuse makes no network requests of its own; quota comes from your local <code>agy</code> and querying it costs nothing. Emails are masked and tokens never shown.</p>
+      </div>
+      <div class="card">
+        <b class="zh">由你决定何时切换</b><b class="en">You decide when to switch</b>
+        <p class="zh">只在你执行命令时切换账号，不在后台运行，也不会自动轮换账号。</p>
+        <p class="en">It only switches when you run it. Nothing runs in the background and accounts are never rotated automatically.</p>
+      </div>
+      <div class="card">
+        <b class="zh">支持 CC Switch 导入</b><b class="en">Import from CC Switch</b>
+        <p class="zh">已经在 CC Switch 中保存过 Antigravity 账号？运行 <code>agyuse import ccswitch</code> 一次导入。</p>
+        <p class="en">Already saved Antigravity accounts in CC Switch? Run <code>agyuse import ccswitch</code> to import them all.</p>
+      </div>
+      <div class="card">
+        <b class="zh">中英文、跨平台</b><b class="en">English, Chinese, cross-platform</b>
+        <p class="zh">界面语言跟随系统，也可用 <code>agyuse lang</code> 设置。支持 macOS、Windows 和 Linux 桌面。</p>
+        <p class="en">Output follows the system language, or set it with <code>agyuse lang</code>. Runs on macOS, Windows and Linux desktops.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="zh">快速开始</span><span class="en">Get started</span></h2>
+    <ol class="steps">
+      <li><div>
+        <b class="zh">安装</b><b class="en">Install</b>
+        <p><code>npm install -g agyuse</code></p>
+      </div></li>
+      <li><div>
+        <b class="zh">保存账号</b><b class="en">Save your accounts</b>
+        <p class="zh">在 <code>agy</code> 里登录一个账号，运行 <code>agyuse save</code>；在 <code>agy</code> 中用 <code>/logout</code> 退出，换另一个账号登录，再运行 <code>agyuse save</code>。用过 CC Switch 的话，直接运行 <code>agyuse import ccswitch</code>。</p>
+        <p class="en">Log in with <code>agy</code> and run <code>agyuse save</code>; log out in <code>agy</code> with <code>/logout</code>, log in with another account and run <code>agyuse save</code> again. If you use CC Switch, run <code>agyuse import ccswitch</code> instead.</p>
+      </div></li>
+      <li><div>
+        <b class="zh">查看和切换</b><b class="en">List and switch</b>
+        <p class="zh">运行 <code>agyuse</code> 查看所有账号的额度，运行 <code>agyuse 2</code> 切换到第 2 个账号。切换后，重启正在运行的 <code>agy</code> 会话和桌面端。</p>
+        <p class="en">Run <code>agyuse</code> to see every account's quota and <code>agyuse 2</code> to switch to the second one. Then restart running <code>agy</code> sessions and the desktop app.</p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span class="zh">命令</span><span class="en">Commands</span></h2>
+    <div class="table-wrap"><table>
+      <tr><td><code>agyuse</code></td><td><span class="zh">列出已保存的账号及额度：当前账号（标 *）实时查询，其他账号显示缓存</span><span class="en">List saved accounts with their quota: the active one (marked *) queried live, the others from cache</span></td></tr>
+      <tr><td><code>agyuse -r</code></td><td><span class="zh">同时逐个重新查询其他账号，账号越多越慢</span><span class="en">Also re-query the inactive accounts one by one (slower)</span></td></tr>
+      <tr><td><code>agyuse &lt;n|text|next&gt;</code></td><td><span class="zh">切换到第 n 个账号、邮箱包含 text 的账号，或下一个账号</span><span class="en">Switch to account n, the account whose email contains text, or the next account</span></td></tr>
+      <tr><td><code>agyuse save</code></td><td><span class="zh">保存 agy 当前登录的账号</span><span class="en">Save the account agy is currently logged in with</span></td></tr>
+      <tr><td><code>agyuse rm &lt;n|text&gt;</code></td><td><span class="zh">删除一个已保存的账号</span><span class="en">Forget a saved account</span></td></tr>
+      <tr><td><code>agyuse import ccswitch</code></td><td><span class="zh">导入 CC Switch 中保存的 Antigravity 账号</span><span class="en">Import the Antigravity accounts saved in CC Switch</span></td></tr>
+      <tr><td><code>agyuse lang [en|zh|auto]</code></td><td><span class="zh">查看或设置输出语言</span><span class="en">Show or set the output language</span></td></tr>
+    </table></div>
+    <p class="note zh">额度查询原理、数据存储位置和平台支持情况见 <a href="https://github.com/SuperYang006/agyuse#readme">README</a>。</p>
+    <p class="note en">How quota is queried, where data is stored and platform support are described in the <a href="https://github.com/SuperYang006/agyuse/blob/main/README.en.md">README</a>.</p>
+  </section>
+
+  <footer>
+    <p class="zh">agyuse 与 Google 没有任何关联，请遵守 Google Antigravity 的服务条款。</p>
+    <p class="en">agyuse is not affiliated with Google; follow the Google Antigravity terms of service.</p>
+    <p><span class="zh">MIT 开源</span><span class="en">MIT licensed</span> · <a href="https://github.com/SuperYang006/agyuse">github.com/SuperYang006/agyuse</a></p>
+  </footer>
+</div>
+<script>
+  document.getElementById("lang").onclick = function () {
+    var en = document.documentElement.classList.toggle("en");
+    document.documentElement.lang = en ? "en" : "zh-CN";
+    localStorage.setItem("agyuse-lang", en ? "en" : "zh");
+  };
+  document.getElementById("copy").onclick = function () {
+    var button = this;
+    navigator.clipboard.writeText("npm install -g agyuse").then(function () {
+      var en = document.documentElement.classList.contains("en");
+      button.textContent = en ? "Copied" : "已复制";
+      setTimeout(function () {
+        button.innerHTML = '<span class="zh">复制</span><span class="en">Copy</span>';
+      }, 1500);
+    });
+  };
+</script>
+</body>
+</html>
