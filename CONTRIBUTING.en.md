@@ -75,8 +75,11 @@ The output is in `dist/`:
 
 - `dist/release/`: archives for every platform and `checksums.txt`, to upload to the
   GitHub Release `v0.1.0`.
-- `dist/npm/`: six platform packages and the `agyuse` main package. The script prints
+- `dist/npm/`: the platform packages and the `agyuse` main package. The script prints
   the publish commands at the end. Publish the platform packages before the main package.
+  npm's spam detection blocked the name `agyuse-win32-arm64` and an appeal is pending;
+  until it is allowed, Windows arm64 is released only as an archive (see `targets` in
+  `scripts/release/main.go`).
 
 Rehearse an npm install in a temporary directory before publishing (macOS arm64 shown):
 

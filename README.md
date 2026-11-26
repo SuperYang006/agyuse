@@ -25,7 +25,7 @@ agy 已切换到 per***@gmail.com（正在运行的 agy 会话和 Antigravity �
 npm install -g agyuse
 ```
 
-也可以不安装，直接运行 `npx agyuse`。npm 只会下载当前平台的可执行文件。
+也可以不安装，直接运行 `npx agyuse`。npm 只会下载当前平台的可执行文件。Windows arm64 暂时还不能通过 npm 安装，请直接下载。
 
 **直接下载**：从 [GitHub Releases](https://github.com/SuperYang006/agyuse/releases) 下载对应平台的压缩包，解压后把 `agyuse` 放到 `PATH` 中的目录。
 

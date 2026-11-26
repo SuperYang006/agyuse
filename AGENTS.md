@@ -120,8 +120,10 @@ Only the developer's machine has real accounts. When a real check is needed:
 
 `go run ./scripts/release -version X.Y.Z` builds every platform from a clean commit into
 `dist/`: archives and `checksums.txt` for a GitHub Release in `dist/release/`, and npm
-packages in `dist/npm/` (six platform packages plus the `agyuse` main package, all from
-the same binaries). `-allow-dirty` is for rehearsals only.
+packages in `dist/npm/` (platform packages plus the `agyuse` main package, all from the
+same binaries). `-allow-dirty` is for rehearsals only. Windows arm64 has no npm package
+until npm allows the name `agyuse-win32-arm64`, which its spam detection blocked; then
+set its `npm` field in `targets` to true and update the READMEs and CONTRIBUTING.
 
 - Publishing to npm, pushing commits or tags, and creating a GitHub Release are
   separate external actions; each needs the developer's explicit authorization. The

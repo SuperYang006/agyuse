@@ -66,7 +66,7 @@ go run ./scripts/release -version 0.1.0
 产物在 `dist/`：
 
 - `dist/release/`：各平台压缩包和 `checksums.txt`，上传到 GitHub Release `v0.1.0`。
-- `dist/npm/`：6 个平台包和 `agyuse` 主包，脚本最后会打印发布命令。先发布平台包，再发布主包。
+- `dist/npm/`：平台包和 `agyuse` 主包，脚本最后会打印发布命令。先发布平台包，再发布主包。Windows arm64 的包名 `agyuse-win32-arm64` 被 npm 的反垃圾检测拦截，已申诉；放行前这个平台只发布压缩包，见 `scripts/release/main.go` 中的 `targets`。
 
 发布前可以在临时目录演练 npm 安装（以 macOS arm64 为例）：
 

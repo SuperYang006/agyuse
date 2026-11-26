@@ -12,8 +12,9 @@ try {
   binary = require.resolve(`${platformPackage}/bin/${exe}`);
 } catch {
   console.error(
-    `agyuse: ${platformPackage} is not installed. agyuse supports macOS, Linux and Windows on x64 and arm64; ` +
-      "reinstall without --omit=optional or --no-optional."
+    `agyuse: ${platformPackage} is not installed. If you installed with --omit=optional or --no-optional, ` +
+      "reinstall without it; otherwise npm has no package for this platform yet, so download agyuse from " +
+      "https://github.com/SuperYang006/agyuse/releases"
   );
   process.exit(1);
 }

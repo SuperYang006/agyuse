@@ -24,15 +24,20 @@ import (
 	"strings"
 )
 
-type target struct{ goos, goarch, npmOS, npmCPU string }
+type target struct {
+	goos, goarch, npmOS, npmCPU string
+	npm                         bool // publish an npm platform package
+}
 
+// npm blocked the name agyuse-win32-arm64 by spam detection; until npm allows it,
+// Windows arm64 is only released as an archive.
 var targets = []target{
-	{"darwin", "arm64", "darwin", "arm64"},
-	{"darwin", "amd64", "darwin", "x64"},
-	{"linux", "amd64", "linux", "x64"},
-	{"linux", "arm64", "linux", "arm64"},
-	{"windows", "amd64", "win32", "x64"},
-	{"windows", "arm64", "win32", "arm64"},
+	{"darwin", "arm64", "darwin", "arm64", true},
+	{"darwin", "amd64", "darwin", "x64", true},
+	{"linux", "amd64", "linux", "x64", true},
+	{"linux", "arm64", "linux", "arm64", true},
+	{"windows", "amd64", "win32", "x64", true},
+	{"windows", "arm64", "win32", "arm64", false},
 }
 
 const description = "Switch Antigravity (agy CLI and desktop app) accounts and see their quota"
@@ -96,19 +101,24 @@ func main() {
 		}
 		pkgName := fmt.Sprintf("agyuse-%s-%s", t.npmOS, t.npmCPU)
 		binary := filepath.Join(npmDir, pkgName, "bin", exe)
+		if !t.npm {
+			binary = filepath.Join("dist", "bin", t.goos+"-"+t.goarch, exe)
+		}
 		build(t, *version, binary)
 
-		writePackageJSON(filepath.Join(npmDir, pkgName), platformPackage{
-			Name:        pkgName,
-			Version:     *version,
-			Description: fmt.Sprintf("The %s/%s binary of agyuse", t.npmOS, t.npmCPU),
-			License:     "MIT",
-			Repository:  repository,
-			OS:          []string{t.npmOS},
-			CPU:         []string{t.npmCPU},
-			Files:       []string{"bin/"},
-		})
-		optional[pkgName] = *version
+		if t.npm {
+			writePackageJSON(filepath.Join(npmDir, pkgName), platformPackage{
+				Name:        pkgName,
+				Version:     *version,
+				Description: fmt.Sprintf("The %s/%s binary of agyuse", t.npmOS, t.npmCPU),
+				License:     "MIT",
+				Repository:  repository,
+				OS:          []string{t.npmOS},
+				CPU:         []string{t.npmCPU},
+				Files:       []string{"bin/"},
+			})
+			optional[pkgName] = *version
+		}
 
 		name := fmt.Sprintf("agyuse_%s_%s_%s", *version, t.goos, t.goarch)
 		archive := filepath.Join(releaseDir, name+".tar.gz")
@@ -147,7 +157,9 @@ GitHub Release v%[1]s: upload every file in dist/release/.
 npm: publish the platform packages first, then agyuse:
 `, *version)
 	for _, t := range targets {
-		fmt.Printf("  (cd dist/npm/agyuse-%s-%s && npm publish --access public)\n", t.npmOS, t.npmCPU)
+		if t.npm {
+			fmt.Printf("  (cd dist/npm/agyuse-%s-%s && npm publish --access public)\n", t.npmOS, t.npmCPU)
+		}
 	}
 	fmt.Println("  (cd dist/npm/agyuse && npm publish --access public)")
 }

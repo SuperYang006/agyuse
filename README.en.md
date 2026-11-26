@@ -25,7 +25,7 @@ agyuse is meant for switching between your own Google accounts, such as a person
 npm install -g agyuse
 ```
 
-Or run it without installing: `npx agyuse`. npm downloads only the binary for your platform.
+Or run it without installing: `npx agyuse`. npm downloads only the binary for your platform. Windows arm64 is not on npm yet; download it instead.
 
 **Download**: get the archive for your platform from [GitHub Releases](https://github.com/SuperYang006/agyuse/releases) and put `agyuse` in a directory on your `PATH`.
 
