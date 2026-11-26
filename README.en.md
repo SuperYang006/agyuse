@@ -35,6 +35,17 @@ Or run it without installing: `npx agyuse`. npm downloads only the binary for yo
 go install github.com/SuperYang006/agyuse@latest
 ```
 
+### Upgrade
+
+agyuse does not update itself; upgrade it the way you installed it. `agyuse -v` shows the current version. Saved accounts live in `~/.agyuse` and are kept across upgrades.
+
+| Installed with | Upgrade |
+|---|---|
+| npm | `npm install -g agyuse@latest` |
+| npx | Run `npx agyuse@latest`; plain `npx agyuse` may keep using an older cached version |
+| Download | Download the new version from GitHub Releases and replace the old `agyuse` |
+| From source | Run `go install github.com/SuperYang006/agyuse@latest` again |
+
 ## Usage
 
 ```

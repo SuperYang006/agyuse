@@ -35,6 +35,17 @@ npm install -g agyuse
 go install github.com/SuperYang006/agyuse@latest
 ```
 
+### 升级
+
+agyuse 不会自动更新，请用安装时的方式升级，`agyuse -v` 可以查看当前版本。已保存的账号在 `~/.agyuse` 中，升级不受影响。
+
+| 安装方式 | 升级方法 |
+|---|---|
+| npm | `npm install -g agyuse@latest` |
+| npx | 运行 `npx agyuse@latest`；只写 `npx agyuse` 可能继续使用缓存中的旧版本 |
+| 直接下载 | 从 GitHub Releases 下载新版本，覆盖原来的 `agyuse` |
+| 从源码安装 | 再次运行 `go install github.com/SuperYang006/agyuse@latest` |
+
 ## 使用
 
 ```
