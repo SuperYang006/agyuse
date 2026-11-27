@@ -142,6 +142,33 @@ func TestRefreshAllRestoresLoggedOutState(t *testing.T) {
 	}
 }
 
+func TestRefreshAllDropsQuotaWhenAnotherProgramChangesLogin(t *testing.T) {
+	app, out := newApp(t, account("a@x.com", "a"), account("b@x.com", "b"))
+	agy.WriteLogin(cred("a@x.com", "a"))
+	query := app.QueryUsage
+	app.QueryUsage = func() (map[string]agy.Bucket, error) {
+		if loggedInEmail(t) == "b@x.com" {
+			// CC Switch puts account a back while agy runs for b.
+			agy.WriteLogin(cred("a@x.com", "a"))
+		}
+		return query()
+	}
+
+	if err := app.Run([]string{"-r"}); err != nil {
+		t.Fatal(err)
+	}
+	cache, _ := app.Dir.LoadQuota()
+	if _, ok := cache["b@x.com"]; ok {
+		t.Fatalf("recorded quota for b from another login: %+v", cache["b@x.com"])
+	}
+	if saved := savedAccounts(t, app); strings.Contains(string(saved[1].Credential), "a@x.com") {
+		t.Fatal("account b was saved with account a's credential")
+	}
+	if !strings.Contains(strings.Split(out.String(), "\n")[2], "login changed by another program") {
+		t.Fatalf("unexpected table:\n%s", out)
+	}
+}
+
 func TestShowQueriesOnlyActiveAndUncachedAccounts(t *testing.T) {
 	app, _ := newApp(t, account("a@x.com", "a"), account("b@x.com", "b"))
 	agy.WriteLogin(cred("a@x.com", "a"))

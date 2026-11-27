@@ -55,16 +55,16 @@ func (a *App) show(all bool) error {
 	pending := isTerminal(a.Out)
 	for i := range accounts.List {
 		acc := &accounts.List[i]
-		failed := false
+		problem := ""
 		if needsQuery(i) {
 			if pending {
 				t.printPending(i, acc.Email)
 			}
-			if failed, err = a.queryAccount(acc, i == active, swap, cache); err != nil {
+			if problem, err = a.queryAccount(acc, i == active, swap, cache); err != nil {
 				return err
 			}
 		}
-		t.printAccount(i, acc.Email, cache, i == active, failed, pending && needsQuery(i))
+		t.printAccount(i, acc.Email, cache, i == active, problem, pending && needsQuery(i))
 	}
 	if swap != nil {
 		if err := swap.restore(); err != nil {
@@ -79,28 +79,33 @@ func (a *App) show(all bool) error {
 	return a.Dir.SaveQuota(cache)
 }
 
-// queryAccount records the account's quota in cache and reports whether the query
-// failed. An inactive account is first logged in through swap; agy may refresh its
-// tokens while querying, so the newer credential is kept.
-func (a *App) queryAccount(acc *store.Account, active bool, swap *loginSwap, cache store.QuotaCache) (failed bool, err error) {
+// queryAccount records the account's quota in cache, or returns why it could not. An
+// inactive account is first logged in through swap; agy may refresh its tokens while
+// querying, so the newer credential is kept.
+func (a *App) queryAccount(acc *store.Account, active bool, swap *loginSwap, cache store.QuotaCache) (problem string, err error) {
 	if !active {
 		if err := swap.load(acc.Credential); err != nil {
-			return false, err
+			return "", err
 		}
 	}
 	buckets, queryErr := a.QueryUsage()
-	if !active {
-		if cred, err := agy.ReadLogin(); err == nil {
-			if email, err := agy.Email(cred); err == nil && strings.EqualFold(email, acc.Email) {
-				acc.Credential = cred
-			}
-		}
+	// /usage does not say whose quota it reports, and other programs such as CC Switch
+	// or the Antigravity app may replace agy's login meanwhile, so the result only
+	// counts if the login still belongs to this account.
+	cred, err := agy.ReadLogin()
+	email := ""
+	if err == nil {
+		email, _ = agy.Email(cred)
 	}
+	if !strings.EqualFold(email, acc.Email) {
+		return i18n.T("login changed by another program", "登录被其他程序改动"), nil
+	}
+	acc.Credential = cred
 	if queryErr != nil {
-		return true, nil
+		return i18n.T("query failed", "查询失败"), nil
 	}
 	cache[acc.Email] = store.QuotaEntry{At: a.Now(), Buckets: buckets}
-	return false, nil
+	return "", nil
 }
 
 // loginSwap logs agy into other accounts for a while, because agy can only report the

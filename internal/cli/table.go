@@ -58,7 +58,8 @@ func (t *table) printPending(i int, email string) {
 	fmt.Fprint(t.app.Out, t.line([]cell{{"", -1}, {fmt.Sprint(i + 1), -1}, {maskEmail(email), -1}, {i18n.T("querying...", "查询中..."), -1}}))
 }
 
-func (t *table) printAccount(i int, email string, cache store.QuotaCache, active, failed, replace bool) {
+// printAccount shows the cached quota; a non-empty problem replaces the update time.
+func (t *table) printAccount(i int, email string, cache store.QuotaCache, active bool, problem string, replace bool) {
 	mark := ""
 	if active {
 		mark = "*"
@@ -76,8 +77,8 @@ func (t *table) printAccount(i int, email string, cache store.QuotaCache, active
 	}
 	status := i18n.T("never", "未查询")
 	switch {
-	case failed:
-		status = i18n.T("query failed", "查询失败")
+	case problem != "":
+		status = problem
 	case cached:
 		status = ago(now.Sub(entry.At))
 	}

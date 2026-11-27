@@ -74,6 +74,7 @@ Quota comes from agy's own `/usage` command, which spends no quota. agy can only
 - The active account is queried live on every run, which waits for `agy` and depends on your network.
 - Other accounts show their last queried values. An unused account's quota only recovers, and a bucket past its reset time is shown as 100%. The UPDATED column shows how old each value is.
 - `agyuse -r` logs agy into each other account in turn and restores the original login afterwards, also on Ctrl-C. `agy` sessions or the desktop app started during the query may pick up the account being queried.
+- `/usage` does not say whose quota it reports, so agyuse can only check after each query that the login still belongs to that account. Programs that query quota or switch the `agy` login on their own, such as CC Switch, may change the login during a query. When agyuse notices, the account shows "login changed by another program" and no quota is recorded; if the login is changed and changed back during the query, it goes unnoticed and the quota may be recorded for the wrong account. Pause their automatic quota queries before running `agyuse -r`.
 
 ## How it works and what is stored
 

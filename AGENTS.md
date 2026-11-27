@@ -48,6 +48,9 @@ instead of adding generic helper packages.
 - agy can only report the logged-in account's quota. An unused account's quota only
   recovers, so cached values of inactive accounts stay meaningful, and a bucket past its
   reset time is shown as full.
+- `/usage` output does not name the account, and other programs (CC Switch, the
+  desktop app, agy sessions) may rewrite the login while agyuse queries. A quota result
+  only counts if the login still belongs to the queried account afterwards.
 - On Linux without D-Bus, agy keeps its login in an undocumented encrypted file;
   agyuse does not support that environment.
 
