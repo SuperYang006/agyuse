@@ -131,6 +131,28 @@ func TestRefreshAllRestoresOriginalLogin(t *testing.T) {
 	}
 }
 
+func TestRefreshAllQueriesActiveAccountWithItsOwnLogin(t *testing.T) {
+	app, _ := newApp(t, account("a@x.com", "a"), account("b@x.com", "b"))
+	agy.WriteLogin(cred("b@x.com", "b"))
+	remaining := map[string]float64{"a@x.com": 0.2, "b@x.com": 0.7}
+	app.QueryUsage = func() (map[string]agy.Bucket, error) {
+		return map[string]agy.Bucket{"gemini-5h": {ID: "gemini-5h", RemainingFraction: remaining[loggedInEmail(t)]}}, nil
+	}
+
+	if err := app.Run([]string{"-r"}); err != nil {
+		t.Fatal(err)
+	}
+	cache, _ := app.Dir.LoadQuota()
+	for email, want := range remaining {
+		if got := cache[email].Buckets["gemini-5h"].RemainingFraction; got != want {
+			t.Errorf("%s recorded %v, want %v", email, got, want)
+		}
+	}
+	if got := loggedInEmail(t); got != "b@x.com" {
+		t.Fatalf("login not restored: %s", got)
+	}
+}
+
 func TestRefreshAllRestoresLoggedOutState(t *testing.T) {
 	app, _ := newApp(t, account("a@x.com", "a"))
 

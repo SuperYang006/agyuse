@@ -60,7 +60,7 @@ func (a *App) show(all bool) error {
 			if pending {
 				t.printPending(i, acc.Email)
 			}
-			if problem, err = a.queryAccount(acc, i == active, swap, cache); err != nil {
+			if problem, err = a.queryAccount(acc, swap, cache); err != nil {
 				return err
 			}
 		}
@@ -79,11 +79,12 @@ func (a *App) show(all bool) error {
 	return a.Dir.SaveQuota(cache)
 }
 
-// queryAccount records the account's quota in cache, or returns why it could not. An
-// inactive account is first logged in through swap; agy may refresh its tokens while
-// querying, so the newer credential is kept.
-func (a *App) queryAccount(acc *store.Account, active bool, swap *loginSwap, cache store.QuotaCache) (problem string, err error) {
-	if !active {
+// queryAccount records the account's quota in cache, or returns why it could not.
+// While other accounts are queried through swap, every account is logged in through it
+// first, the active one too, since an earlier query leaves another account logged in.
+// agy may refresh its tokens while querying, so the newer credential is kept.
+func (a *App) queryAccount(acc *store.Account, swap *loginSwap, cache store.QuotaCache) (problem string, err error) {
+	if swap != nil {
 		if err := swap.load(acc.Credential); err != nil {
 			return "", err
 		}
