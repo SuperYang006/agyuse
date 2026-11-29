@@ -50,6 +50,7 @@ agyuse 不会自动更新，请用安装时的方式升级，`agyuse -v` 可以�
 
 ```
 agyuse                    列出已保存的账号及额度：当前账号（标 *）实时查询，其他账号显示缓存
+agyuse ls                 快速列出已保存的账号及当前账号（标 *），不查询额度
 agyuse -r                 同时逐个重新查询其他账号，账号越多越慢
 agyuse <n|text|next>      切换到第 n 个账号、邮箱包含 text 的账号，或下一个账号
 agyuse save               保存 agy 当前登录的账号

@@ -32,6 +32,31 @@ func activeAccount(s *store.Accounts) (int, error) {
 	return i, nil
 }
 
+// list prints saved accounts and marks the active one without querying quota.
+func (a *App) list() error {
+	accounts, err := a.Dir.LoadAccounts()
+	if err != nil {
+		return err
+	}
+	if len(accounts.List) == 0 {
+		return store.ErrNoAccounts
+	}
+	active, err := activeAccount(accounts)
+	if err != nil {
+		return err
+	}
+	numWidth := len(fmt.Sprint(len(accounts.List)))
+	for i, acc := range accounts.List {
+		mark := " "
+		if i == active {
+			mark = "*"
+		}
+		fmt.Fprintf(a.Out, "%s  %-*d  %s\n", mark, numWidth, i+1, maskEmail(acc.Email))
+	}
+	a.printUnsavedLogin(active)
+	return nil
+}
+
 func (a *App) switchTo(arg string) error {
 	accounts, err := a.Dir.LoadAccounts()
 	if err != nil {

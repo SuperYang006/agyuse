@@ -241,6 +241,35 @@ func TestRefreshAllRestoresLoginOnInterrupt(t *testing.T) {
 	}
 }
 
+func TestListShowsActiveWithoutQuerying(t *testing.T) {
+	app, out := newApp(t, account("personal@x.com", "a"), account("work@x.com", "b"))
+	app.QueryUsage = func(context.Context) (map[string]agy.Bucket, error) {
+		t.Fatal("agyuse ls must not query quota")
+		return nil, nil
+	}
+	agy.WriteLogin(cred("work@x.com", "b"))
+
+	if err := app.Run([]string{"ls"}); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(out.String(), "\n")
+	if lines[0] != "   1  per***@x.com" || lines[1] != "*  2  wor***@x.com" {
+		t.Fatalf("unexpected ls output:\n%s", out)
+	}
+	if strings.Contains(out.String(), "GEMINI") || strings.Contains(out.String(), "Remaining quota") {
+		t.Fatalf("ls should not show quota columns or legend:\n%s", out)
+	}
+
+	out.Reset()
+	agy.WriteLogin(cred("other@x.com", "c"))
+	if err := app.Run([]string{"ls"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "oth***@x.com, which is not saved") {
+		t.Fatalf("expected unsaved login hint in ls:\n%s", out)
+	}
+}
+
 func TestShowQueriesOnlyActiveAndUncachedAccounts(t *testing.T) {
 	app, _ := newApp(t, account("a@x.com", "a"), account("b@x.com", "b"))
 	agy.WriteLogin(cred("a@x.com", "a"))

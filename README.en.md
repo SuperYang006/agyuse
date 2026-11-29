@@ -51,6 +51,7 @@ agyuse does not update itself; upgrade it the way you installed it. `agyuse -v` 
 ```
 agyuse                    list saved accounts with their quota: the active one (marked *)
                           queried live, the others from cache
+agyuse ls                 list saved accounts and the active one (*) without querying quota
 agyuse -r                 also re-query the inactive accounts one by one (slower)
 agyuse <n|text|next>      switch to account n, the account whose email contains text,
                           or the account after the active one

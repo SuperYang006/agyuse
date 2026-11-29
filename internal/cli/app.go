@@ -32,6 +32,7 @@ const usageEN = `agyuse - switch Antigravity (agy CLI and desktop app) accounts 
 Usage:
   agyuse                    list saved accounts with their quota: the active one (marked *)
                             queried live, the others from cache
+  agyuse ls                 list saved accounts and the active one (*) without querying quota
   agyuse -r                 also re-query the inactive accounts one by one (slower)
   agyuse <n|text|next>      switch to account n, the account whose email contains
                             text, or the account after the active one
@@ -48,6 +49,7 @@ const usageZH = `agyuse - 切换 Antigravity（agy 命令行和桌面端）的�
 
 用法：
   agyuse                    列出已保存的账号及额度：当前账号（标 *）实时查询，其他账号显示缓存
+  agyuse ls                 快速列出已保存的账号及当前账号（标 *），不查询额度
   agyuse -r                 同时逐个重新查询其他账号，账号越多越慢
   agyuse <n|text|next>      切换到第 n 个账号、邮箱包含 text 的账号，或下一个账号
   agyuse save               保存 agy 当前登录的账号
@@ -68,6 +70,8 @@ func (a *App) Run(args []string) error {
 	switch {
 	case len(args) == 0:
 		err = a.show(false)
+	case len(args) == 1 && args[0] == "ls":
+		err = a.list()
 	case len(args) == 1 && args[0] == "-r":
 		err = a.show(true)
 	case len(args) == 1 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help"):
@@ -94,7 +98,7 @@ func (a *App) Run(args []string) error {
 	}
 	fmt.Fprintln(a.Out)
 	fmt.Fprintln(a.Out, dim(a.Out, i18n.T(
-		"agyuse: list accounts | agyuse <n|text|next>: switch | agyuse -r: refresh all | agyuse save | agyuse -h: help",
-		"用法：agyuse 列出账号 | agyuse <序号|邮箱片段|next> 切换 | agyuse -r 刷新全部 | agyuse save 保存当前账号 | agyuse -h 帮助")))
+		"agyuse: quota | agyuse ls: list | agyuse <n|text|next>: switch | agyuse -r: refresh all | agyuse save | agyuse -h: help",
+		"用法：agyuse 查额度 | agyuse ls 列账号 | agyuse <序号|邮箱片段|next> 切换 | agyuse -r 刷新全部 | agyuse save 保存当前账号 | agyuse -h 帮助")))
 	return nil
 }

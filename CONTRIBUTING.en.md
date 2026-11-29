@@ -43,6 +43,7 @@ Manual tests use your real accounts. Run `agyuse` first and note the active acco
 
 ```sh
 agyuse                # list accounts: the active one queried live, the others from cache
+agyuse ls             # list saved accounts and the active one (*) without querying quota
 agyuse -r             # re-query every account; each "querying..." row is replaced by its result
 agyuse 2              # switch to account 2
 agyuse 2              # switch again; it should say nothing needs to change
