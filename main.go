@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -34,6 +35,10 @@ func main() {
 		Version:      version,
 	}
 	if err := app.Run(os.Args[1:]); err != nil {
+		if errors.Is(err, cli.ErrInterrupted) {
+			fmt.Fprintln(os.Stderr)
+			os.Exit(130)
+		}
 		fmt.Fprintln(os.Stderr, "agyuse:", err)
 		os.Exit(1)
 	}

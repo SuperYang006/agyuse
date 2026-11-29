@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -40,7 +41,7 @@ func newApp(t *testing.T, accounts ...store.Account) (*App, *bytes.Buffer) {
 		Now:          func() time.Time { return testNow },
 		Out:          out,
 		Err:          &bytes.Buffer{},
-		QueryUsage: func() (map[string]agy.Bucket, error) {
+		QueryUsage: func(context.Context) (map[string]agy.Bucket, error) {
 			email := loggedInEmail(t)
 			if strings.HasPrefix(email, "broken") {
 				return nil, errors.New("agy failed")
@@ -129,13 +130,16 @@ func TestRefreshAllRestoresOriginalLogin(t *testing.T) {
 	if !strings.HasPrefix(lines[3], "*  3") || !strings.Contains(lines[2], "query failed") {
 		t.Fatalf("unexpected table:\n%s", out)
 	}
+	if strings.Contains(out.String(), "browser sign-in is blocked") {
+		t.Fatalf("unexpected auth-failure hint for generic query error:\n%s", out)
+	}
 }
 
 func TestRefreshAllQueriesActiveAccountWithItsOwnLogin(t *testing.T) {
 	app, _ := newApp(t, account("a@x.com", "a"), account("b@x.com", "b"))
 	agy.WriteLogin(cred("b@x.com", "b"))
 	remaining := map[string]float64{"a@x.com": 0.2, "b@x.com": 0.7}
-	app.QueryUsage = func() (map[string]agy.Bucket, error) {
+	app.QueryUsage = func(context.Context) (map[string]agy.Bucket, error) {
 		return map[string]agy.Bucket{"gemini-5h": {ID: "gemini-5h", RemainingFraction: remaining[loggedInEmail(t)]}}, nil
 	}
 
@@ -168,12 +172,12 @@ func TestRefreshAllDropsQuotaWhenAnotherProgramChangesLogin(t *testing.T) {
 	app, out := newApp(t, account("a@x.com", "a"), account("b@x.com", "b"))
 	agy.WriteLogin(cred("a@x.com", "a"))
 	query := app.QueryUsage
-	app.QueryUsage = func() (map[string]agy.Bucket, error) {
+	app.QueryUsage = func(ctx context.Context) (map[string]agy.Bucket, error) {
 		if loggedInEmail(t) == "b@x.com" {
 			// CC Switch puts account a back while agy runs for b.
 			agy.WriteLogin(cred("a@x.com", "a"))
 		}
-		return query()
+		return query(ctx)
 	}
 
 	if err := app.Run([]string{"-r"}); err != nil {
@@ -188,6 +192,52 @@ func TestRefreshAllDropsQuotaWhenAnotherProgramChangesLogin(t *testing.T) {
 	}
 	if !strings.Contains(strings.Split(out.String(), "\n")[2], "login changed by another program") {
 		t.Fatalf("unexpected table:\n%s", out)
+	}
+}
+
+func TestRefreshAllReportsAuthFailureEvenWhenLoginCleared(t *testing.T) {
+	app, out := newApp(t, account("a@x.com", "a"), account("b@x.com", "b"))
+	agy.WriteLogin(cred("b@x.com", "b"))
+	query := app.QueryUsage
+	app.QueryUsage = func(ctx context.Context) (map[string]agy.Bucket, error) {
+		if loggedInEmail(t) == "a@x.com" {
+			// agy deletes the keyring entry when a refresh token is definitively rejected.
+			agy.DeleteLogin()
+			return nil, agy.ErrAuthRequired
+		}
+		return query(ctx)
+	}
+
+	if err := app.Run([]string{"-r"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := loggedInEmail(t); got != "b@x.com" {
+		t.Fatalf("login not restored: %s", got)
+	}
+	if saved := savedAccounts(t, app); !strings.Contains(string(saved[0].Credential), `"a"`) {
+		t.Fatalf("account a credential was clobbered: %s", saved[0].Credential)
+	}
+	rowA := strings.Split(out.String(), "\n")[1]
+	if !strings.Contains(rowA, "auth failed") {
+		t.Fatalf("expected auth failed for a, got:\n%s", out)
+	}
+	if !strings.Contains(out.String(), "browser sign-in is blocked") || !strings.Contains(out.String(), "agyuse save") {
+		t.Fatalf("expected auth-failure footer hint, got:\n%s", out)
+	}
+}
+
+func TestRefreshAllRestoresLoginOnInterrupt(t *testing.T) {
+	app, _ := newApp(t, account("a@x.com", "a"), account("b@x.com", "b"))
+	agy.WriteLogin(cred("b@x.com", "b"))
+	app.QueryUsage = func(context.Context) (map[string]agy.Bucket, error) {
+		return nil, context.Canceled
+	}
+
+	if err := app.Run([]string{"-r"}); !errors.Is(err, ErrInterrupted) {
+		t.Fatalf("got err=%v, want ErrInterrupted", err)
+	}
+	if got := loggedInEmail(t); got != "b@x.com" {
+		t.Fatalf("login not restored after interrupt: %s", got)
 	}
 }
 

@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -18,7 +19,7 @@ import (
 type App struct {
 	Dir          store.Dir
 	CCSwitchFile string
-	QueryUsage   func() (map[string]agy.Bucket, error)
+	QueryUsage   func(context.Context) (map[string]agy.Bucket, error)
 	SystemLocale func() string
 	Now          func() time.Time
 	Out          io.Writer

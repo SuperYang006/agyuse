@@ -105,7 +105,7 @@ func (t *table) line(row []cell) string {
 	return strings.TrimRight(strings.Join(parts, "  "), " ")
 }
 
-func (a *App) printFooter(active int) {
+func (a *App) printUnsavedLogin(active int) {
 	if active < 0 {
 		if cred, err := agy.ReadLogin(); err == nil {
 			if email, err := agy.Email(cred); err == nil {
@@ -114,7 +114,16 @@ func (a *App) printFooter(active int) {
 			}
 		}
 	}
+}
+
+func (a *App) printFooter(active int, authFailed bool) {
+	a.printUnsavedLogin(active)
 	fmt.Fprintln(a.Out, i18n.T("Remaining quota, then the time until it fully resets.", "百分比为剩余额度，后面是距离完全恢复的时间"))
+	if authFailed {
+		fmt.Fprintln(a.Out, i18n.T(
+			"\"auth failed\" means refreshing the token hit a network error or the saved login expired (browser sign-in is blocked during queries).\nRetry with agyuse / agyuse -r first; if it keeps failing, run agyuse <n>, sign in again in agy (run /logout first if needed), then run agyuse save.",
+			"「登录验证失败」可能是刷新令牌时网络抖动，或该账号的登录已失效（查询时已阻止自动弹出浏览器）。\n请先重试（agyuse / agyuse -r）；若仍失败，运行 agyuse <序号> 切到该账号，在 agy 中重新登录（必要时先 /logout），再运行 agyuse save。"))
+	}
 }
 
 // quotaCell shows the remaining percentage and the time until the bucket fully

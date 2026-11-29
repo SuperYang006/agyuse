@@ -1,18 +1,23 @@
 package cli
 
 import (
+	"context"
 	"errors"
-	"fmt"
 	"os"
 	"os/signal"
 	"strings"
-	"sync"
 	"syscall"
 
 	"github.com/SuperYang006/agyuse/internal/agy"
 	"github.com/SuperYang006/agyuse/internal/i18n"
 	"github.com/SuperYang006/agyuse/internal/store"
 )
+
+// ErrInterrupted reports that a running query was stopped by SIGINT or SIGTERM.
+var ErrInterrupted = &i18n.Error{
+	EN: "interrupted",
+	ZH: "已中断",
+}
 
 // show prints the saved accounts with their quota, one row as soon as it is known. The
 // active account is queried live; an inactive one only with -r or when it was never
@@ -39,6 +44,11 @@ func (a *App) show(all bool) error {
 		return i == active || all || !cached
 	}
 
+	// Catch SIGINT/SIGTERM before starting loginSwap so defer order restores the
+	// original login (after agy exits on cancellation) before signals are released.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	var swap *loginSwap
 	for i := range accounts.List {
 		if i != active && needsQuery(i) {
@@ -53,16 +63,22 @@ func (a *App) show(all bool) error {
 	t := a.newTable(accounts)
 	t.printHeader()
 	pending := isTerminal(a.Out)
+	authFailed := false
 	for i := range accounts.List {
+		if ctx.Err() != nil {
+			return ErrInterrupted
+		}
 		acc := &accounts.List[i]
 		problem := ""
 		if needsQuery(i) {
 			if pending {
 				t.printPending(i, acc.Email)
 			}
-			if problem, err = a.queryAccount(acc, swap, cache); err != nil {
+			var failedAuth bool
+			if problem, failedAuth, err = a.queryAccount(ctx, acc, swap, cache); err != nil {
 				return err
 			}
+			authFailed = authFailed || failedAuth
 		}
 		t.printAccount(i, acc.Email, cache, i == active, problem, pending && needsQuery(i))
 	}
@@ -71,7 +87,7 @@ func (a *App) show(all bool) error {
 			return err
 		}
 	}
-	a.printFooter(active)
+	a.printFooter(active, authFailed)
 
 	if err := a.Dir.SaveAccounts(accounts); err != nil {
 		return err
@@ -83,40 +99,49 @@ func (a *App) show(all bool) error {
 // While other accounts are queried through swap, every account is logged in through it
 // first, the active one too, since an earlier query leaves another account logged in.
 // agy may refresh its tokens while querying, so the newer credential is kept.
-func (a *App) queryAccount(acc *store.Account, swap *loginSwap, cache store.QuotaCache) (problem string, err error) {
+func (a *App) queryAccount(ctx context.Context, acc *store.Account, swap *loginSwap, cache store.QuotaCache) (problem string, authFailed bool, err error) {
 	if swap != nil {
 		if err := swap.load(acc.Credential); err != nil {
-			return "", err
+			return "", false, err
 		}
 	}
-	buckets, queryErr := a.QueryUsage()
+	buckets, queryErr := a.QueryUsage(ctx)
+	if ctx.Err() != nil || errors.Is(queryErr, context.Canceled) {
+		return "", false, ErrInterrupted
+	}
 	// /usage does not say whose quota it reports, and other programs such as CC Switch
 	// or the Antigravity app may replace agy's login meanwhile, so the result only
 	// counts if the login still belongs to this account.
-	cred, err := agy.ReadLogin()
+	cred, readErr := agy.ReadLogin()
 	email := ""
-	if err == nil {
+	if readErr == nil {
 		email, _ = agy.Email(cred)
 	}
+	if errors.Is(queryErr, agy.ErrAuthRequired) {
+		// If agy cleared a rejected login while failing auth, the empty keyring is expected
+		// and not another program's edit.
+		if email != "" && !strings.EqualFold(email, acc.Email) {
+			return i18n.T("login changed by another program", "登录被其他程序改动"), false, nil
+		}
+		return i18n.T("auth failed", "登录验证失败"), true, nil
+	}
 	if !strings.EqualFold(email, acc.Email) {
-		return i18n.T("login changed by another program", "登录被其他程序改动"), nil
+		return i18n.T("login changed by another program", "登录被其他程序改动"), false, nil
 	}
 	acc.Credential = cred
 	if queryErr != nil {
-		return i18n.T("query failed", "查询失败"), nil
+		return i18n.T("query failed", "查询失败"), false, nil
 	}
 	cache[acc.Email] = store.QuotaEntry{At: a.Now(), Buckets: buckets}
-	return "", nil
+	return "", false, nil
 }
 
 // loginSwap logs agy into other accounts for a while, because agy can only report the
-// logged-in account's quota, and restores the original login afterwards, also on
-// SIGINT/SIGTERM. agy sessions started meanwhile may pick up the account being queried.
+// logged-in account's quota, and restores the original login afterwards. agy sessions
+// started meanwhile may pick up the account being queried.
 type loginSwap struct {
-	mu       sync.Mutex
 	original agy.Credential // nil when agy was logged out
 	restored bool
-	sig      chan os.Signal
 }
 
 func startLoginSwap() (*loginSwap, error) {
@@ -124,21 +149,10 @@ func startLoginSwap() (*loginSwap, error) {
 	if err != nil && !errors.Is(err, agy.ErrNotLoggedIn) {
 		return nil, err
 	}
-	s := &loginSwap{original: original, sig: make(chan os.Signal, 1)}
-	signal.Notify(s.sig, os.Interrupt, syscall.SIGTERM)
-	go func() {
-		if _, ok := <-s.sig; ok {
-			s.restore()
-			fmt.Fprintln(os.Stderr)
-			os.Exit(130)
-		}
-	}()
-	return s, nil
+	return &loginSwap{original: original}, nil
 }
 
 func (s *loginSwap) load(cred agy.Credential) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.restored {
 		return errors.New(i18n.T("the original agy login was already restored", "agy 原登录已恢复"))
 	}
@@ -147,14 +161,10 @@ func (s *loginSwap) load(cred agy.Credential) error {
 
 // restore puts the original login back; later calls do nothing.
 func (s *loginSwap) restore() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.restored {
 		return nil
 	}
 	s.restored = true
-	signal.Stop(s.sig)
-	close(s.sig)
 	if s.original == nil {
 		return agy.DeleteLogin()
 	}

@@ -51,6 +51,11 @@ instead of adding generic helper packages.
 - `/usage` output does not name the account, and other programs (CC Switch, the
   desktop app, agy sessions) may rewrite the login while agyuse queries. A quota result
   only counts if the login still belongs to the queried account afterwards.
+- `agy --print /usage` falls back to interactive OAuth whenever silent auth fails
+  (including transient network errors during token refresh), launching the browser and
+  waiting 60s. agyuse runs `agy` with `SSH_CONNECTION=1`, detached from the controlling
+  terminal, and cancels it as soon as stderr prints an auth prompt (on macOS this relies
+  on `agy` 1.5.16+, which still reads the unlocked Keychain over SSH).
 - On Linux without D-Bus, agy keeps its login in an undocumented encrypted file;
   agyuse does not support that environment.
 
